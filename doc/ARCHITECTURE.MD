@@ -10,12 +10,12 @@
 
 ```
 ┌────────────────────────────┐        HTTP / JSON         ┌──────────────────────────────────┐
-│  ruoyi-ui (Vue 2 SPA)      │  Authorization: Bearer JWT │  ruoyi-admin (Spring Boot 4)      │
+│ Chromatin_Predict_UI (SPA) │  Authorization: Bearer JWT │  ruoyi-admin (Spring Boot 4)      │
 │  Vue Router / Vuex /       │ ─────────────────────────► │  ├─ ruoyi-framework (安全/配置/AOP)│
 │  Element UI / axios        │ ◄───────────────────────── │  ├─ ruoyi-system   (系统管理底座)  │
-│  开发端口 80 (代理 /dev-api)│                            │  ├─ ruoyi-generator(代码生成)      │
-└────────────────────────────┘                            │  └─ ruoyi-quartz   (定时任务)      │
-                                                          │  端口 8080, context-path /        │
+│  独立仓库, 开发端口 80      │                            │  ├─ ruoyi-generator(代码生成)      │
+│  (代理 /dev-api)            │                            │  └─ ruoyi-quartz   (定时任务)      │
+└────────────────────────────┘                            │  端口 8080, context-path /        │
                                                           └───────┬────────────────┬──────────┘
                                                                   │ MyBatis/Druid  │ Spring Data Redis
                                                              ┌────▼────┐      ┌────▼────┐
@@ -25,6 +25,7 @@
                                                                               └─────────┘
 ```
 
+- **前端是独立仓库** `Chromatin_Predict_UI`（`C:\projects\graduation\Chromatin_Predict_UI`，远程 `github.com/wyyyyy04/Chromatin_Predict_UI`），不在本仓库内；本仓库只含后端，原 `ruoyi-ui` 目录已删除。
 - **无外部服务依赖**：没有消息队列、没有第三方开放平台回调；唯一外呼是 `AddressUtils` 查询 IP 归属地（`ruoyi.addressEnabled=false` 默认关闭）。
 - **无遥测、无版本检查**：后端不存在任何回连框架官方服务器的逻辑。
 
@@ -41,7 +42,7 @@
 | 接口文档 | springdoc-openapi 3.0.2（Swagger UI `/swagger-ui.html`，`/v3/api-docs`） |
 | 代码生成 | Velocity 2.3 |
 | 工具 | fastjson2 2.0.61、POI 4.1.2、oshi 6.10.0、kaptcha 2.3.3、yauaa 8.1.0 |
-| 前端 | Vue 2、Vue Router 3、Vuex 3、Element UI、axios；Vue CLI + webpack |
+| 前端（独立仓库 `Chromatin_Predict_UI`） | Vue 2、Vue Router 3、Vuex 3、Element UI、axios；Vue CLI + webpack |
 
 ---
 
@@ -166,7 +167,7 @@ MyBatis 配置（`application.yml`）：
 
 ### 4.3 前端权限控制
 
-- 路由守卫：`ruoyi-ui/src/permission.js`（白名单 `/login`、`/register`；有 token 但无用户信息时拉取 `GetInfo` → `GetRouters` → 生成动态路由）。
+- 路由守卫：`Chromatin_Predict_UI/src/permission.js`（白名单 `/login`、`/register`；有 token 但无用户信息时拉取 `GetInfo` → `GetRouters` → 生成动态路由）。
 - 按钮权限：自定义指令（`v-hasPermi`、`v-hasRole`，位于 `src/directive`）。
 - 静态路由仅 `constantRoutes`（redirect/login/register/404/401/首页等），业务页面路由全部由 `sys_menu` 动态下发。
 
@@ -190,17 +191,20 @@ MyBatis 配置（`application.yml`）：
 
 ---
 
-## 6. 前端架构（`ruoyi-ui/`）
+## 6. 前端架构（独立仓库 `Chromatin_Predict_UI`）
+
+> 前端已拆分为独立仓库 `C:\projects\graduation\Chromatin_Predict_UI`（远程 `github.com/wyyyyy04/Chromatin_Predict_UI`），本仓库不再包含 `ruoyi-ui` 目录。以下结构描述该仓库，路径均相对其根目录。
 
 ```
-ruoyi-ui/
-├── .env.development / .env.production / .env.staging   # VUE_APP_TITLE、VUE_APP_BASE_API
+Chromatin_Predict_UI/
+├── .env.development / .env.production / .env.staging   # VUE_APP_TITLE（已改为“染色质相互作用预测平台”）、VUE_APP_BASE_API
 ├── vue.config.js                                      # devServer 端口 80，代理 /dev-api → localhost:8080
-├── package.json                                       # name/description/author/repository 含若依字样
+├── package.json                                       # description 已改为项目名；name/author/repository 仍为若依（见 §9）
 ├── public/index.html                                  # 页面 title 使用 VUE_APP_TITLE
+├── doc/local-dev-setup.md                             # 前后端本地启动清单
 └── src/
     ├── main.js            # 挂载 Vue、Element UI、全局指令/插件、router、store
-    ├── App.vue / settings.js   # 全局设置（标题、侧栏主题、tagsView、footerContent 等）
+    ├── App.vue / settings.js   # 全局设置（标题、侧栏主题、tagsView、footerContent 已改为 SDP-ChroNet）
     ├── permission.js      # 全局路由守卫（登录态、动态路由、锁屏）
     ├── router/index.js    # 常量路由 + 动态路由生成逻辑
     ├── store/modules/     # app、dict、lock、permission、settings、tagsView、user
@@ -209,13 +213,13 @@ ruoyi-ui/
     ├── utils/request.js   # axios 实例：自动带 token、统一处理 code/401/500
     ├── directive/         # v-hasPermi / v-hasRole 等
     ├── components/        # 通用组件（表格、分页、文件上传、RuoYi/{Git,Doc} 等）
-    └── views/             # 页面：dashboard、system/*、monitor/*、tool/*、error、login、register、lock、redirect、index(.vue)、index_v1.vue
+    └── views/             # 页面：dashboard、chromatin.vue（业务页）、system/*、monitor/*、tool/*、error、login、register、lock、redirect、index(.vue)
 ```
 
-- 请求链路：`src/utils/request.js`（baseURL = `VUE_APP_BASE_API`，默认 `/dev-api`）→ devServer 代理到后端 8080；生产环境由 Nginx 转发（`/dev-api` 前缀在部署时按需重写）。
+- 请求链路：`src/utils/request.js`（baseURL = `VUE_APP_BASE_API`，开发默认 `/dev-api`）→ devServer 代理到后端 8080；生产环境由 Nginx 转发（`/dev-api`、`/prod-api` 前缀按部署重写）。
 - 状态：Vuex，`user` 存 token/roles/perms，`permission` 存动态路由，`settings` 存主题与标题，`dict` 存字典缓存。
 - 页面标题：`settings.js` 的 `title` + 路由 `meta.title`，默认取自 `VUE_APP_TITLE`。
-- 构建：`npm run dev`（开发，80 端口）/ `npm run build:prod`（输出 `dist/`）。
+- 构建：`npm run dev`（开发，80 端口）/ `npm run build:prod`（输出独立仓库的 `dist/`）。
 
 ---
 
@@ -229,8 +233,8 @@ ruoyi-ui/
 | MyBatis 全局 | `ruoyi-admin/src/main/resources/mybatis/mybatis-config.xml` | 全局设置 |
 | 启动横幅 | `ruoyi-admin/src/main/resources/banner.txt` | 含若依字样 |
 | 国际化 | `ruoyi-admin/src/main/resources/i18n/messages.properties` | 少量消息文案 |
-| 前端环境 | `ruoyi-ui/.env.*` | `VUE_APP_TITLE`、`VUE_APP_BASE_API` |
-| 前端全局设置 | `ruoyi-ui/src/settings.js` | 标题、主题、`footerContent`、侧栏/标签页开关 |
+| 前端环境 | `Chromatin_Predict_UI/.env.*` | `VUE_APP_TITLE`、`VUE_APP_BASE_API` |
+| 前端全局设置 | `Chromatin_Predict_UI/src/settings.js` | 标题、主题、`footerContent`、侧栏/标签页开关 |
 
 ---
 
@@ -242,7 +246,7 @@ ruoyi-ui/
 2. **后端代码**：新包 `com.chromatin.dataset`（或用户确认后的包名），`controller` → `service`/`impl` → `mapper` + `resources/mapper/chromatin/CpDatasetMapper.xml`；`domain` 继承 `BaseEntity`，列表接口返回 `TableDataInfo`（`startPage()` + `getDataTable()`）。
 3. **权限注解**：`@PreAuthorize("@ss.hasPermi('chromatin:dataset:list')")`，写接口加 `@Log(title=..., businessType=...)`，需要防重时加 `@RepeatSubmit`。
 4. **菜单数据**：往 `sys_menu` 插入目录/菜单/按钮记录，`component` 指向前端 `views` 下组件路径，`perms` 与注解对应；`sys_role_menu` 给角色授权。
-5. **前端页面**：`ruoyi-ui/src/views/chromatin/dataset/index.vue`，API 封装放 `src/api/chromatin/dataset.js`，用 `request`；按钮用 `v-hasPermi`。
+5. **前端页面**（在独立前端仓库 `Chromatin_Predict_UI`）：`src/views/chromatin/dataset/index.vue`，API 封装放 `src/api/chromatin/dataset.js`，用 `request`；按钮用 `v-hasPermi`。
 6. **验证**：`mvn package` + `npm run build:prod`，登录后能看到菜单、能增删改查、无权限账号看不到按钮。
 
 备选：用内置代码生成器（`tool/gen`，读取 `gen_table` 生成）加速 CRUD，但生成物里的包名/路径需按上述结构调整，并检查模板残留的品牌字样。
@@ -253,20 +257,20 @@ ruoyi-ui/
 
 | 类别 | 位置 | 现状 |
 |---|---|---|
-| 前端环境 | `ruoyi-ui/.env.development`、`.env.production`、`.env.staging` | `VUE_APP_TITLE = 若依管理系统` |
-| 前端设置 | `ruoyi-ui/src/settings.js:65` | `footerContent: 'Copyright © 2018-2026 RuoYi. All Rights Reserved.'` |
-| 前端首页 | `ruoyi-ui/src/views/index.vue`（及 `index_v1.vue`） | 若依欢迎页、介绍、公告、gitee/ruoyi.vip 外链 |
-| 顶部导航 | `ruoyi-ui/src/layout/components/Navbar.vue:16-20` + `src/components/RuoYi/{Git,Doc}` | Git/Doc 图标，指向 gitee 仓库与 doc.ruoyi.vip |
-| 包信息 | `ruoyi-ui/package.json`、`ruoyi-ui/vue.config.js`（默认标题）、`public/index.html` | description/author/repository 含若依 |
-| 后端配置 | `application.yml`（`ruoyi.name`、`version`、`profile` 路径注释）、`banner.txt`、`logback.xml` | 名称 RuoYi、默认上传目录 D:/ruoyi、启动 banner |
-| 接口文档 | `SwaggerConfig` | 标题“若依管理系统_接口文档”、描述文案 |
-| 数据库初始数据 | `sql/ry_20260417.sql`（16 处） | `sys_menu`“若依官网”、`sys_config` 皮肤说明、公告等 |
-| 前端构建产物 | `ruoyi-ui/dist`（构建生成，不入库） | 构建后需确认无残留 |
-| 文档 | `README.md`、`doc/若依环境使用手册.docx`、`ry.bat`/`ry.sh`/`bin/` | README 为若依官方，含外链广告 |
-| 代码标识符（可选阶段） | `com.ruoyi` 包名、`ruoyi-*` 模块、`RuoYiApplication`、`ruoyi-ui`、`Ry*` 类前缀 | 约 322 个文件引用（含注释/import/XML/模板） |
+| 前端环境 | `Chromatin_Predict_UI/.env.development`、`.env.production`、`.env.staging` | 已改为 `VUE_APP_TITLE = 染色质相互作用预测平台` |
+| 前端设置 | `Chromatin_Predict_UI/src/settings.js` | `footerContent` 已改为 `Copyright © 2024-2027 SDP-ChroNet. All Rights Reserved.` |
+| 前端首页 | `Chromatin_Predict_UI/src/views/index.vue` | 已替换为项目页面；新增业务页 `src/views/chromatin.vue` |
+| 顶部导航 | `Chromatin_Predict_UI/src/layout/components/Navbar.vue`、`src/components/RuoYi/{Git,Doc}` | 模板中的 Git/Doc 图标已移除，但组件文件及 import 仍在（指向 gitee 仓库与 doc.ruoyi.vip），待清理 |
+| 包信息 | `Chromatin_Predict_UI/package.json`、`vue.config.js` 注释 | `description` 已改；`name`/`author`（若依）/`repository`（gitee）未清理 |
+| 后端配置 | `application.yml`（`ruoyi.name`、`version`、`profile` 路径注释）、`banner.txt`、`logback.xml` | 未改：名称 RuoYi、默认上传目录 D:/ruoyi、启动 banner |
+| 接口文档 | `SwaggerConfig` | 未改：标题“若依管理系统_接口文档”、描述文案 |
+| 数据库初始数据 | `sql/ry_20260417.sql`（16 处） | 未改：`sys_menu`“若依官网”、`sys_config` 皮肤说明、公告等 |
+| 前端构建产物 | `Chromatin_Predict_UI/dist`（构建生成，不入库） | 构建后需确认无残留 |
+| 文档 | `README.md`、`doc/若依环境使用手册.docx`、`ry.bat`/`ry.sh`/`bin/` | 未改：README 为若依官方，含外链广告 |
+| 代码标识符（可选阶段） | `com.ruoyi` 包名、`ruoyi-*` 模块、`RuoYiApplication`、`Ry*` 类前缀 | 未改：后端多处引用（含注释/import/XML/模板）；原 `ruoyi-ui` 已从本仓库删除 |
 | 需保留 | `LICENSE` | MIT 协议，保留 `Copyright (c) 2018 RuoYi` |
 
-> 当前状态记录于 2026-12-30，去品牌各阶段完成后请同步更新本表。
+> 当前状态记录于 2026-12-30（前端拆分后更新），去品牌各阶段完成后请同步更新本表。
 
 ---
 
@@ -278,3 +282,5 @@ ruoyi-ui/
 - **`ruoyi.addressEnabled=false`**：未开启 IP 归属地查询，因此无外呼；开启后会请求 `whois.pconline.com.cn`。
 - **无 CI**：没有流水线，构建和门禁脚本需本地执行。
 - **`doc/若依环境使用手册.docx`** 为底座官方文档，去品牌阶段一并移除或替换为本项目文档。
+- **前端已拆分**：原 `ruoyi-ui` 目录（307 个文件）已从本仓库删除，由独立仓库 `Chromatin_Predict_UI` 维护；本仓库 git 历史（初始提交 `385922f`）中仍保留该目录，若需彻底移除需改写历史。
+- **`.claude/settings.local.json`** 为本地个人配置（权限规则），已加入 `.gitignore`，不入库。

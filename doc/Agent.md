@@ -9,6 +9,7 @@
 
 - 项目名：**Chromatin Predict System**（染色质预测系统，毕业设计项目）。
 - 底座：RuoYi-Vue 3.9.2（Spring Boot 4.0.3 / JDK 17 / Vue 2 + Element UI）。目前**尚未有业务代码**，`ruoyi-admin` 下全部是框架自带控制器。
+- 前端已拆分为**独立仓库** `Chromatin_Predict_UI`（`C:\projects\graduation\Chromatin_Predict_UI`，Vue 2 + Element UI，源自同一套若依前端、已开始去品牌）。**本仓库只含后端**；前端改动去独立仓库做，不要在本仓库重建 `ruoyi-ui` 或新建前端目录。
 - 本项目当前阶段的目标只有两件事：
   1. **去品牌化**：从外观、数据库初始化数据、文档中移除若依品牌与官方外链，让项目对外呈现为独立系统。
   2. **叠加业务**：在不动框架骨架的前提下新增业务模块。
@@ -85,6 +86,7 @@ ruoyi-admin  ──► ruoyi-framework ──► ruoyi-system ──► ruoyi-co
   - 菜单与权限：新页面通过 `sys_menu` 数据配置（动态路由），权限标识遵循 `模块:功能:操作`（如 `chromatin:dataset:list`），后端用 `@PreAuthorize("@ss.hasPermi('chromatin:dataset:list')")`。
 - 业务代码不得依赖若依内部实现细节（直接 new 若依的 Service/Util 跨领域调用），只通过接口调用。
 - 需要免登录接口时，使用已有的 `@Anonymous` 注解（`com.ruoyi.common.annotation.Anonymous`），**不要**去改 `SecurityConfig` 的放行规则。
+- 后端接口/菜单字段/响应契约的变更会影响前端时，在回复中列出需要到 `Chromatin_Predict_UI` 同步的改动点，不在本仓库直接改前端。
 
 ---
 
@@ -111,7 +113,7 @@ ruoyi-admin  ──► ruoyi-framework ──► ruoyi-system ──► ruoyi-co
 
 ## 8. 去品牌化规则
 
-- 目标：对外（界面、接口文档、构建产物、文档）看不到若依品牌与官方链接。**改源码时必须同时处理 `ruoyi-ui/dist` 等构建产物是否残留**（构建产物不入库，但验证时要查）。
+- 目标：对外（界面、接口文档、构建产物、文档）看不到若依品牌与官方链接。前端在独立仓库 `Chromatin_Predict_UI` 维护，界面侧的品牌残留（含其 `dist` 构建产物，不入库但验证时要查）去该仓库检查。
 - 必须改的触点清单见 [ARCHITECTURE.MD](./ARCHITECTURE.MD) §9；其中**最容易被漏掉**的：`.env.development / .env.production / .env.staging` 的 `VUE_APP_TITLE`、`src/settings.js` 的 `footerContent`、`src/views/index.vue` 的欢迎页与公告、`src/layout/components/Navbar.vue` 的 Git/Doc 图标、`SwaggerConfig` 的标题描述、`application.yml` 的 `ruoyi.name`、`banner.txt`、SQL 初始数据。
 - **保留**：`LICENSE` 中 `Copyright (c) 2018 RuoYi`（MIT 要求保留版权声明）。README 可改写为项目自己的说明，建议保留一句“基于 RuoYi-Vue 二次开发”的致谢（可选，由用户决定）。
 - 代码层改名（`com.ruoyi` 包名、`ruoyi-*` 模块名）属于**独立阶段**，只做机械替换，不改变任何逻辑；改名后必须完整验证（§9）。
@@ -130,11 +132,11 @@ mvn -q clean package -DskipTests
 # 后端启动（确认 8080 可访问；需本地 MySQL + Redis，库 ry-vue）
 java -jar ruoyi-admin/target/ruoyi-admin.jar
 
-# 前端构建（在 ruoyi-ui 目录）
+# 前端构建（在独立前端仓库 C:\projects\graduation\Chromatin_Predict_UI 执行，不在本仓库）
 npm run build:prod
 
-# 去品牌门禁（阶段 1 验收）：输出应为空
-grep -rn "若依\|ruoyi.vip\|RuoYi" ruoyi-ui/dist || echo "OK: 无残留"
+# 去品牌门禁（阶段 1 验收，在独立前端仓库执行）：输出应为空
+grep -rn "若依\|ruoyi.vip\|RuoYi" dist || echo "OK: 无残留"
 ```
 
 接口冒烟（后端启动后）：`GET /captchaImage` 返回 `code=200`；`POST /login`（admin/admin123，带验证码）返回 token；携带 `Authorization: Bearer <token>` 请求 `GET /getInfo` 返回 `code=200`。
@@ -156,5 +158,5 @@ grep -rn "若依\|ruoyi.vip\|RuoYi" ruoyi-ui/dist || echo "OK: 无残留"
 - 响应体固定为 `AjaxResult`（`code/msg/data`）和表格 `TableDataInfo`（`code/msg/rows/total`），前端 `utils/request.js` 依赖这套结构，不要自创格式。
 - 重复提交、限流分别靠 `@RepeatSubmit`、`@RateLimiter` 注解，新增写接口时按需加上。
 - 文件上传根目录由 `ruoyi.profile` 配置（默认 `D:/ruoyi/uploadPath`），资源映射在 `ResourcesConfig`，改路径要同步考虑静态资源访问。
-- 后端开了 devtools 热部署，前端代理 `/dev-api → localhost:8080`（`vue.config.js`），开发端口默认 80。
+- 后端开了 devtools 热部署；前端代理 `/dev-api → localhost:8080`、开发端口默认 80，配置在独立前端仓库 `Chromatin_Predict_UI` 的 `vue.config.js`。
 - `ruoyi-common` 的 `AddressUtils` 会外呼 `whois.pconline.com.cn` 查 IP 归属地，由 `application.yml` 的 `ruoyi.addressEnabled` 控制（默认 `false`）；本项目不存在任何回连若依服务器的遥测/更新逻辑。
