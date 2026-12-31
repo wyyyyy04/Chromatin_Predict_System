@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.chromatin.mapper.CpPredictTaskMapper">
+
+    <resultMap type="CpPredictTask" id="CpPredictTaskResult">
+        <result property="taskId"      column="task_id"      />
+        <result property="taskName"    column="task_name"    />
+        <result property="cellLine"    column="cell_line"    />
+        <result property="modelId"     column="model_id"     />
+        <result property="modelName"   column="model_name"   />
+        <result property="fileName"    column="file_name"    />
+        <result property="fileUrl"     column="file_url"     />
+        <result property="status"      column="status"       />
+        <result property="acc"         column="acc"          />
+        <result property="mcc"         column="mcc"          />
+        <result property="f1"          column="f1"           />
+        <result property="auprc"       column="auprc"        />
+        <result property="createBy"    column="create_by"    />
+        <result property="createTime"  column="create_time"  />
+        <result property="updateBy"    column="update_by"    />
+        <result property="updateTime"  column="update_time"  />
+        <result property="remark"      column="remark"       />
+    </resultMap>
+
+    <sql id="selectTaskVo">
+        select task_id, task_name, cell_line, model_id, model_name, file_name, file_url, status,
+               acc, mcc, f1, auprc, create_by, create_time, update_by, update_time, remark
+        from cp_predict_task
+    </sql>
+
+    <select id="selectTaskList" parameterType="CpPredictTask" resultMap="CpPredictTaskResult">
+        <include refid="selectTaskVo"/>
+        <where>
+            <if test="taskId != null and taskId != ''">
+                and task_id = #{taskId}
+            </if>
+            <if test="taskName != null and taskName != ''">
+                and task_name like concat('%', #{taskName}, '%')
+            </if>
+            <if test="cellLine != null and cellLine != ''">
+                and cell_line = #{cellLine}
+            </if>
+            <if test="status != null and status != ''">
+                and status = #{status}
+            </if>
+            <if test="modelId != null">
+                and model_id = #{modelId}
+            </if>
+            <if test="modelName != null and modelName != ''">
+                and model_name = #{modelName}
+            </if>
+            <if test="createBy != null and createBy != ''">
+                and create_by = #{createBy}
+            </if>
+            <if test="params.beginTime != null and params.beginTime != ''">
+                and date_format(create_time, '%Y%m%d') &gt;= date_format(#{params.beginTime}, '%Y%m%d')
+            </if>
+            <if test="params.endTime != null and params.endTime != ''">
+                and date_format(create_time, '%Y%m%d') &lt;= date_format(#{params.endTime}, '%Y%m%d')
+            </if>
+        </where>
+        order by create_time desc, task_id desc
+    </select>
+
+    <select id="selectTaskById" parameterType="String" resultMap="CpPredictTaskResult">
+        <include refid="selectTaskVo"/>
+        where task_id = #{taskId}
+    </select>
+
+    <select id="countTaskById" parameterType="String" resultType="int">
+        select count(1) from cp_predict_task where task_id = #{taskId}
+    </select>
+
+    <insert id="insertTask" parameterType="CpPredictTask">
+        insert into cp_predict_task (
+            task_id, task_name, cell_line, model_id, model_name, file_name, file_url,
+            status, create_by, create_time, remark
+        ) values (
+            #{taskId}, #{taskName}, #{cellLine}, #{modelId}, #{modelName}, #{fileName}, #{fileUrl},
+            #{status}, #{createBy}, sysdate(), #{remark}
+        )
+    </insert>
+
+    <update id="updateTask" parameterType="CpPredictTask">
+        update cp_predict_task
+        <set>
+            <if test="taskName != null and taskName != ''">task_name = #{taskName},</if>
+            <if test="modelId != null">model_id = #{modelId},</if>
+            <if test="modelName != null and modelName != ''">model_name = #{modelName},</if>
+            <if test="remark != null">remark = #{remark},</if>
+            <if test="updateBy != null and updateBy != ''">update_by = #{updateBy},</if>
+            update_time = sysdate()
+        </set>
+        where task_id = #{taskId}
+    </update>
+
+    <update id="startTask">
+        update cp_predict_task
+        set status = '1', acc = null, mcc = null, f1 = null, auprc = null,
+            update_by = #{updateBy}, update_time = sysdate()
+        where task_id = #{taskId}
+    </update>
+
+    <update id="finishTask">
+        update cp_predict_task
+        set status = '2', acc = #{acc}, mcc = #{mcc}, f1 = #{f1}, auprc = #{auprc},
+            update_by = #{updateBy}, update_time = sysdate()
+        where task_id = #{taskId} and status = '1'
+    </update>
+
+    <update id="updateTaskStatus">
+        update cp_predict_task
+        set status = #{status}, update_by = #{updateBy}, update_time = sysdate()
+        where task_id = #{taskId}
+    </update>
+
+    <delete id="deleteTaskByIds">
+        delete from cp_predict_task where task_id in
+        <foreach item="taskId" collection="taskIds" open="(" separator="," close=")">
+            #{taskId}
+        </foreach>
+    </delete>
+
+    <select id="selectTaskStats" parameterType="CpPredictTask" resultType="CpTaskStats">
+        select count(1) as taskCount,
+               round(avg(acc), 4) as avgAcc,
+               round(avg(mcc), 4) as avgMcc,
+               round(avg(f1), 4) as avgF1,
+               round(avg(auprc), 4) as avgAuprc
+        from cp_predict_task
+        <where>
+            status = '2'
+            <if test="modelName != null and modelName != ''">
+                and model_name = #{modelName}
+            </if>
+            <if test="cellLine != null and cellLine != ''">
+                and cell_line = #{cellLine}
+            </if>
+        </where>
+    </select>
+
+</mapper>
