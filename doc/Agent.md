@@ -93,7 +93,7 @@ ruoyi-admin  ──► ruoyi-framework ──► ruoyi-system ──► ruoyi-co
 
 ## 6. 工作流协议
 
-1. **先方案后动手**：见 §3。用户确认计划前不编辑文件。
+1. **先方案后动手**：见 §3。用户确认计划前不编辑文件。需求梳理/优先级/路线图文档只说明“做什么、先后顺序”，不能代替实施方案；进入某阶段或功能点编码前，必须先补充该阶段的详细方案（接口与字段、改动文件、数据流、SQL 脚本、验证方式）并获用户确认。
 2. **最小改动**：能用 1 个文件解决就不动 3 个。改完用 `git diff --stat` 自查，触及的文件数/范围超出计划立即停下说明。
 3. **小步提交**：一次提交只做一件事。提交信息说明做了什么、验证了什么。
 4. **机械替换不用 AI 凭感觉改**：涉及全库标识符替换（包名、模块名、类名）时，优先用 IDE 重构或脚本 + 人工审 diff，并逐项核对：Java import、`com.ruoyi` typeAlias、`@MapperScan`、`application.yml` 的 `typeAliasesPackage` / `logging.level`、logback、Velocity 模板、`mybatis-config.xml`。
@@ -108,6 +108,7 @@ ruoyi-admin  ──► ruoyi-framework ──► ruoyi-system ──► ruoyi-co
 - `sql/ry_20260417.sql` 是初始化脚本（含 `sys_*`、`gen_*` 表及初始数据），`sql/quartz.sql` 是 Quartz 表。库名默认 `ry-vue`。
 - **去品牌化时数据库里的数据同样要改**，只改源码不够。已完成：`sys_dept` 部门树改为“平台 → 管理端 / 用户端”、`sys_notice` 三条公告改为项目文案、删除 `sys_menu` 的“若依官网”外链菜单（menu_id=4）及对应 `sys_role_menu`、`sys_user` 昵称改为 admin=管理员 / ry=演示用户。改动初始 SQL 时同步维护 `sql/upgrade/` 下的增量脚本（已有 `sql/upgrade/20261231_debrand.sql` 用于已导入的旧库），初始 SQL 与增量脚本保持一致。
 - 表结构变更使用**增量 SQL 脚本**（如 `sql/upgrade/YYYYMMDD_xxx.sql`），不要直接改写原初始化脚本里的建表语句去“覆盖历史”。
+- **SQL 先落盘再执行**：涉及表结构、菜单、权限等数据库变更时，必须先修改后端仓库的 SQL 脚本（`sql/ry_20260417.sql` 与 `sql/upgrade/YYYYMMDD_xxx.sql` 保持一致），再执行 SQL 脚本到数据库；禁止只手动改库不更新脚本，也禁止先执行再补脚本。
 - 任何涉及 `sys_menu` 的改动（菜单名、组件路径、权限标识）必须同步检查：前端 `views` 下对应组件路径是否存在、后端是否有对应 `@PreAuthorize`、`sys_role_menu` 中的授权是否仍有效。
 
 ---
