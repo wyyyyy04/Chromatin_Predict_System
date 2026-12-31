@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.chromatin.mapper.CpServerNodeMapper">
+
+    <resultMap type="CpServerNode" id="CpServerNodeResult">
+        <id property="nodeId"        column="node_id"        />
+        <result property="nodeName"    column="node_name"    />
+        <result property="nodeAddress" column="node_address" />
+        <result property="status"      column="status"       />
+        <result property="gpuUsage"    column="gpu_usage"    />
+        <result property="memoryUsage" column="memory_usage" />
+        <result property="orderNum"    column="order_num"    />
+        <result property="createBy"    column="create_by"    />
+        <result property="createTime"  column="create_time"  />
+        <result property="updateBy"    column="update_by"    />
+        <result property="updateTime"  column="update_time"  />
+        <result property="remark"      column="remark"       />
+        <collection property="models" ofType="CpModel" column="node_id" select="selectModelsByNodeId" />
+    </resultMap>
+
+    <sql id="selectNodeVo">
+        select node_id, node_name, node_address, status, gpu_usage, memory_usage, order_num,
+               create_by, create_time, update_by, update_time, remark
+        from cp_server_node
+    </sql>
+
+    <select id="selectNodeList" parameterType="CpServerNode" resultMap="CpServerNodeResult">
+        <include refid="selectNodeVo"/>
+        <where>
+            <if test="nodeName != null and nodeName != ''">
+                and node_name like concat('%', #{nodeName}, '%')
+            </if>
+            <if test="status != null and status != ''">
+                and status = #{status}
+            </if>
+        </where>
+        order by order_num asc, node_id asc
+    </select>
+
+    <select id="selectNodeById" parameterType="Long" resultMap="CpServerNodeResult">
+        <include refid="selectNodeVo"/>
+        where node_id = #{nodeId}
+    </select>
+
+    <update id="updateNodeStatus" parameterType="CpServerNode">
+        update cp_server_node
+        set status = #{status},
+            update_by = #{updateBy},
+            update_time = sysdate()
+        where node_id = #{nodeId}
+    </update>
+
+    <select id="selectModelsByNodeId" parameterType="Long" resultType="CpModel">
+        select m.model_id, m.model_name, m.model_path, m.status, m.order_num
+        from cp_model m
+        inner join cp_model_node mn on mn.model_id = m.model_id
+        where mn.node_id = #{nodeId}
+        order by m.order_num asc, m.model_id asc
+    </select>
+
+</mapper>

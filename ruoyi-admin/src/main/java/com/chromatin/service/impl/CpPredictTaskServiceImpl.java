@@ -231,6 +231,8 @@ public class CpPredictTaskServiceImpl implements ICpPredictTaskService
 
     /**
      * MVP 任务执行模拟：等待 10~20 秒后写入模拟指标并置为已完成。
+     * 数值使用固定基准值 + 随机波动生成：
+     * ACC 0.87~0.92，MCC 0.71~0.79，F1 0.86~0.90，AUPRC 0.90~0.97。
      * TODO 接入真实模型推理服务（按 cp_model.model_path 加载模型执行推理），替换此模拟逻辑。
      */
     private void completeMockTask(String taskId, String operator)
@@ -239,10 +241,10 @@ public class CpPredictTaskServiceImpl implements ICpPredictTaskService
         {
             int seconds = 10 + ThreadLocalRandom.current().nextInt(11);
             Thread.sleep(seconds * 1000L);
-            BigDecimal acc = randomMetric(0.82, 0.95);
-            BigDecimal mcc = randomMetric(0.62, 0.86);
-            BigDecimal f1 = randomMetric(0.78, 0.93);
-            BigDecimal auprc = randomMetric(0.83, 0.96);
+            BigDecimal acc = randomMetric(0.895, 0.025);
+            BigDecimal mcc = randomMetric(0.75, 0.04);
+            BigDecimal f1 = randomMetric(0.88, 0.02);
+            BigDecimal auprc = randomMetric(0.935, 0.035);
             taskMapper.finishTask(taskId, acc, mcc, f1, auprc, StringUtils.isEmpty(operator) ? "system" : operator);
         }
         catch (InterruptedException e)
@@ -255,9 +257,12 @@ public class CpPredictTaskServiceImpl implements ICpPredictTaskService
         }
     }
 
-    private BigDecimal randomMetric(double min, double max)
+    /**
+     * 固定基准值 ± 随机波动
+     */
+    private BigDecimal randomMetric(double base, double delta)
     {
-        double value = min + ThreadLocalRandom.current().nextDouble() * (max - min);
+        double value = base + (ThreadLocalRandom.current().nextDouble() * 2 - 1) * delta;
         return BigDecimal.valueOf(value).setScale(4, RoundingMode.HALF_UP);
     }
 

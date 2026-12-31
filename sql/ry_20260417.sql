@@ -774,30 +774,71 @@ CREATE TABLE IF NOT EXISTS cp_predict_task (
   KEY idx_cp_task_model_name (model_name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='预测任务表';
 
--- 3. 菜单调整：系统管理改名系统工作台，日志管理拆出为一级日志中心
+-- 3. 服务器节点表（一个模型可配置在多个节点，一个节点可部署多个模型）
+CREATE TABLE IF NOT EXISTS cp_server_node (
+  node_id       bigint       NOT NULL AUTO_INCREMENT COMMENT '节点ID',
+  node_name     varchar(100) NOT NULL                COMMENT '节点名称',
+  node_address  varchar(200) DEFAULT ''              COMMENT '节点地址',
+  status        char(1)      NOT NULL DEFAULT '0'    COMMENT '状态（0活跃 1繁忙 2停止维护）',
+  gpu_usage     int          DEFAULT 0               COMMENT 'GPU 占用（%）',
+  memory_usage  varchar(50)  DEFAULT ''              COMMENT '显存占用',
+  order_num     int          DEFAULT 0               COMMENT '显示顺序',
+  create_by     varchar(64)  DEFAULT ''              COMMENT '创建者',
+  create_time   datetime     DEFAULT NULL            COMMENT '创建时间',
+  update_by     varchar(64)  DEFAULT ''              COMMENT '更新者',
+  update_time   datetime     DEFAULT NULL            COMMENT '更新时间',
+  remark        varchar(500) DEFAULT NULL            COMMENT '备注',
+  PRIMARY KEY (node_id),
+  UNIQUE KEY uk_cp_node_name (node_name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='服务器节点表';
+
+-- 4. 模型-服务器节点关联表（多对多：一个模型可部署在多个节点，一个节点可部署多个模型）
+CREATE TABLE IF NOT EXISTS cp_model_node (
+  id          bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
+  model_id    bigint NOT NULL                COMMENT '模型ID',
+  node_id     bigint NOT NULL                COMMENT '节点ID',
+  create_time datetime DEFAULT NULL          COMMENT '创建时间',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_cp_model_node (model_id, node_id),
+  KEY idx_cp_model_node_node (node_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='模型与服务器节点关联表';
+
+-- 初始数据：三个模型部署在本机电脑节点，状态活跃
+INSERT INTO cp_server_node (node_id, node_name, node_address, status, gpu_usage, memory_usage, order_num, create_by, create_time, remark)
+VALUES (1, '本机电脑', '127.0.0.1', '0', 0, '0 / 24 GB', 1, 'admin', NOW(), '默认本机推理节点')
+ON DUPLICATE KEY UPDATE node_name = VALUES(node_name), node_address = VALUES(node_address), remark = VALUES(remark);
+
+INSERT IGNORE INTO cp_model_node (model_id, node_id, create_time) VALUES
+  (1, 1, NOW()),
+  (2, 1, NOW()),
+  (3, 1, NOW());
+
+-- 5. 菜单调整：系统管理改名系统工作台，日志管理拆出为一级日志中心
 UPDATE sys_menu SET menu_name = '系统工作台' WHERE menu_id = 1;
 UPDATE sys_menu SET menu_name = '日志中心', parent_id = '0', order_num = 4 WHERE menu_id = 108;
 
--- 清理旧版草稿中已废弃的独立预测工作台菜单（menu_id=2002）
-DELETE FROM sys_role_menu WHERE menu_id = 2002;
-DELETE FROM sys_menu WHERE menu_id = 2002;
+-- 清理旧版草稿/目录型菜单（单子菜单不保留嵌套结构）
+DELETE FROM sys_role_menu WHERE menu_id IN (2000, 2002, 2003, 2005);
+DELETE FROM sys_menu WHERE menu_id IN (2000, 2002, 2003, 2005);
 
--- 4. 新增一级菜单：预测任务、服务器节点、系统公告
+-- 6. 新增一级菜单（直接为页面菜单，单层结构）：预测工作台、服务器节点、系统公告
 INSERT INTO sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, route_name, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark)
 VALUES
-  (2000, '预测任务',   '0', '5', 'predict',      NULL, '', '', 1, 0, 'M', '0', '0', '', 'list',    'admin', NOW(), '', NULL, '预测任务目录'),
-  (2003, '服务器节点', '0', '6', 'node',         NULL, '', '', 1, 0, 'M', '0', '0', '', 'server',  'admin', NOW(), '', NULL, '服务器节点目录'),
-  (2005, '系统公告',   '0', '7', 'announcement', NULL, '', '', 1, 0, 'M', '0', '0', '', 'message', 'admin', NOW(), '', NULL, '系统公告目录')
-ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), parent_id = VALUES(parent_id), order_num = VALUES(order_num), path = VALUES(path), icon = VALUES(icon);
+  (2001, '预测工作台', '0', '5', 'predict/task', 'predict/task/index',  '', 'PredictTask',       1, 0, 'C', '0', '0', 'chromatin:task:list', 'list',    'admin', NOW(), '', NULL, '预测工作台菜单'),
+  (2004, '服务器节点', '0', '6', 'predict/node', 'predict/node/index',  '', 'PredictNode',       1, 0, 'C', '0', '0', 'chromatin:node:list', 'server',  'admin', NOW(), '', NULL, '服务器节点菜单'),
+  (2006, '系统公告',   '0', '7', 'announcement', 'system/notice/index', '', 'SystemAnnouncement', 1, 0, 'C', '0', '0', 'system:notice:list',  'message', 'admin', NOW(), '', NULL, '系统公告菜单（复用通知公告）')
+ON DUPLICATE KEY UPDATE
+  menu_name = VALUES(menu_name),
+  parent_id = VALUES(parent_id),
+  order_num = VALUES(order_num),
+  path = VALUES(path),
+  component = VALUES(component),
+  route_name = VALUES(route_name),
+  menu_type = VALUES(menu_type),
+  perms = VALUES(perms),
+  icon = VALUES(icon);
 
-INSERT INTO sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, route_name, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark)
-VALUES
-  (2001, '预测工作台', '2000', '1', 'task',  'predict/task/index',   '', '', 1, 0, 'C', '0', '0', 'chromatin:task:list',  'list',    'admin', NOW(), '', NULL, '预测工作台菜单（任务列表）'),
-  (2004, '服务器节点', '2003', '1', 'index', 'predict/node/index',   '', '', 1, 0, 'C', '0', '0', 'chromatin:node:list',  'server',  'admin', NOW(), '', NULL, '服务器节点菜单'),
-  (2006, '系统公告',   '2005', '1', 'index', 'system/notice/index',  '', '', 1, 0, 'C', '0', '0', 'system:notice:list',   'message', 'admin', NOW(), '', NULL, '系统公告菜单（复用通知公告）')
-ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), parent_id = VALUES(parent_id), order_num = VALUES(order_num), path = VALUES(path), component = VALUES(component), perms = VALUES(perms), icon = VALUES(icon);
-
--- 5. 预测任务按钮权限
+-- 7. 预测任务按钮权限
 INSERT INTO sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, route_name, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark)
 VALUES
   (2007, '任务查询', '2001', '1', '', '', '', '', 1, 0, 'F', '0', '0', 'chromatin:task:query',   '#', 'admin', NOW(), '', NULL, ''),
@@ -808,15 +849,15 @@ VALUES
   (2012, '任务终止', '2001', '6', '', '', '', '', 1, 0, 'F', '0', '0', 'chromatin:task:cancel',  '#', 'admin', NOW(), '', NULL, '')
 ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), parent_id = VALUES(parent_id), order_num = VALUES(order_num), perms = VALUES(perms);
 
--- 6. 普通角色（role_id=2）仅保留预测任务、服务器节点、系统公告三个一级菜单及其子菜单/按钮权限
+-- 8. 普通角色（role_id=2）仅保留预测工作台、服务器节点、系统公告三个一级菜单及其按钮权限
 DELETE FROM sys_role_menu WHERE role_id = 2;
 INSERT INTO sys_role_menu (role_id, menu_id) VALUES
-  (2, 2000), (2, 2001), (2, 2003), (2, 2004), (2, 2005), (2, 2006),
+  (2, 2001), (2, 2004), (2, 2006),
   (2, 2007), (2, 2008), (2, 2009), (2, 2010), (2, 2011), (2, 2012);
 
--- 7. 管理员角色（role_id=1）补充新菜单授权（admin 拥有全部权限，此处保证菜单树可见）
+-- 9. 管理员角色（role_id=1）补充新菜单授权（admin 拥有全部权限，此处保证菜单树可见）
 INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES
-  (1, 2000), (1, 2001), (1, 2003), (1, 2004), (1, 2005), (1, 2006),
+  (1, 2001), (1, 2004), (1, 2006),
   (1, 2007), (1, 2008), (1, 2009), (1, 2010), (1, 2011), (1, 2012);
 
 COMMIT;
