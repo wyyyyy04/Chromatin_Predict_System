@@ -20,6 +20,14 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <collection property="models" ofType="CpModel" column="node_id" select="selectModelsByNodeId" />
     </resultMap>
 
+    <resultMap type="CpModel" id="CpNodeModelResult">
+        <id property="modelId"     column="model_id"     />
+        <result property="modelName"   column="model_name"   />
+        <result property="modelPath"   column="model_path"   />
+        <result property="status"      column="status"       />
+        <result property="orderNum"    column="order_num"    />
+    </resultMap>
+
     <sql id="selectNodeVo">
         select node_id, node_name, node_address, status, gpu_usage, memory_usage, order_num,
                create_by, create_time, update_by, update_time, remark
@@ -52,7 +60,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         where node_id = #{nodeId}
     </update>
 
-    <select id="selectModelsByNodeId" parameterType="Long" resultType="CpModel">
+    <select id="selectModelsByNodeId" parameterType="Long" resultMap="CpNodeModelResult">
         select m.model_id, m.model_name, m.model_path, m.status, m.order_num
         from cp_model m
         inner join cp_model_node mn on mn.model_id = m.model_id
