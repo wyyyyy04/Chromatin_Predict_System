@@ -1,7 +1,9 @@
 # 系统架构文档（ARCHITECTURE.MD）
 
-> 项目：Chromatin Predict System（染色质预测系统）
-> 底座：RuoYi-Vue 3.9.2 —— Spring Boot 4.0.3 / JDK 17 / Vue 2 + Element UI 前后端分离
+> 项目：染色质相互作用预测平台 / Chromatin Interaction Prediction Platform（CIPP）
+> 项目版本：**1.0.0**（`application.yml` 的 `ruoyi.version`、前端 `package.json` 的 `version`）
+> 底座：RuoYi-Vue 3.9.2（仅作框架来源与开发参考，不再是对外版本号）—— Spring Boot 4.0.3 / JDK 17 / 后端 Vue 前端 Vue 2 + Element UI 前后端分离
+> 预测模型：**SDP-ChroNet**
 > 本文描述**当前代码的真实结构**；开发约束见 [Agent.md](./Agent.md)。本文与代码不符时以代码为准，并请同步修订本文。
 
 ---
@@ -33,6 +35,8 @@
 
 | 项 | 值 |
 |---|---|
+| 项目版本 | 1.0.0（展示于 banner、Swagger、根路径欢迎语；`ruoyi.version`） |
+| 框架底座 | RuoYi-Vue 3.9.2（AI/开发参考，不对外展示） |
 | Java | 17 |
 | Spring Boot | 4.0.3（依赖由 `spring-boot-dependencies` BOM 管理） |
 | 持久层 | MyBatis + MyBatis-Spring-Boot 4.0.1、PageHelper 2.1.1、Druid 1.2.28 |
@@ -103,7 +107,7 @@ com.ruoyi
 - **数据源**：`DynamicDataSource` + `@DataSource` 注解 + `DataSourceAspect`；主从配置在 `application-druid.yml`。
 - **全局异常**：`GlobalExceptionHandler`，统一转 `AjaxResult`。
 - **XSS**：`XssFilter`（`xss.enabled=true`，匹配 `/system/*,/monitor/*,/tool/*`）。
-- **文件上传**：`ruoyi.profile` 指定本地上传根目录（默认 `D:/ruoyi/uploadPath`），`ResourcesConfig` 映射 `/profile/**`；`CommonController` 提供上传/下载。
+- **文件上传**：`ruoyi.profile` 指定本地上传根目录（默认 `D:/chromatin/uploadPath`），`ResourcesConfig` 映射 `/profile/**`；`CommonController` 提供上传/下载。
 - **缓存**：`RedisCache`（`ruoyi-common`）封装 Redis 操作；`RedisConfig` 使用 FastJson2 序列化。
 - **接口文档**：`SwaggerConfig`（springdoc），地址 `/swagger-ui.html`。
 
@@ -185,9 +189,29 @@ MyBatis 配置（`application.yml`）：
 | 定时任务 | `sys_job`、`sys_job_log`（`sql/quartz.sql` 另含 Quartz 自身的 `QRTZ_*` 表） |
 | 代码生成 | `gen_table`、`gen_table_column` |
 
-- 数据库名：`ry-vue`；初始化脚本 `sql/ry_20260417.sql`（先导入 `quartz.sql` 再导入本脚本）。
+- 数据库名：`ry-vue`；初始化脚本 `sql/ry_20260417.sql`（先导入 `quartz.sql` 再导入本脚本）；增量脚本在 `sql/upgrade/`（已有 `20261231_debrand.sql`，用于对旧库同步去品牌数据变更）。
 - 无业务表（`cp_` 前缀）——业务开发新增，不改 `sys_*` 结构。
-- 初始化数据中含若依品牌内容（见 §9）。
+- 初始化数据品牌状态见 §9；`sys_user` 昵称：admin=管理员，ry=演示用户。
+
+### 5.1 部门树设计（实验室场景）
+
+平台按“管理端 / 用户端”划分组织，沿用原 dept_id 100–109 以免破坏 `sys_user.dept_id` 等引用：
+
+```
+100 染色质相互作用预测平台
+├── 101 管理端
+│   ├── 103 平台管理组      （admin 所在部门；平台配置、用户/角色、菜单/字典/参数）
+│   ├── 104 模型管理组      （SDP-ChroNet 模型维护与管理）
+│   ├── 105 用户与权限组    （ry 演示账号所在部门；角色授权、数据权限）
+│   ├── 106 数据管理组      （数据集、预测记录管理）
+│   └── 107 系统运维组      （日志、监控、定时任务、维护）
+└── 102 用户端
+    ├── 108 实验室成员      （正式科研用户）
+    └── 109 访客用户        （试用/临时用户）
+```
+
+- 联系人字段统一为 `wuyuan` / `wuyuan@example.com` / `00000000000`（占位，按需改真实信息）。
+- 角色与菜单权限仍由 `sys_role` / `sys_role_menu` 决定，部门主要承载数据权限（`@DataScope`）与页面展示。
 
 ---
 
@@ -199,7 +223,7 @@ MyBatis 配置（`application.yml`）：
 Chromatin_Predict_UI/
 ├── .env.development / .env.production / .env.staging   # VUE_APP_TITLE（已改为“染色质相互作用预测平台”）、VUE_APP_BASE_API
 ├── vue.config.js                                      # devServer 端口 80，代理 /dev-api → localhost:8080
-├── package.json                                       # description 已改为项目名；name/author/repository 仍为若依（见 §9）
+├── package.json                                       # name=chromatin-predict-ui / version=1.0.0 / author=wuyuan / 仓库指向本项目 GitHub
 ├── public/index.html                                  # 页面 title 使用 VUE_APP_TITLE
 ├── doc/local-dev-setup.md                             # 前后端本地启动清单
 └── src/
@@ -212,7 +236,7 @@ Chromatin_Predict_UI/
     ├── api/               # 按模块封装的请求（system/*、monitor/*、tool/*、login.js、menu.js）
     ├── utils/request.js   # axios 实例：自动带 token、统一处理 code/401/500
     ├── directive/         # v-hasPermi / v-hasRole 等
-    ├── components/        # 通用组件（表格、分页、文件上传、RuoYi/{Git,Doc} 等）
+    ├── components/        # 通用组件（表格、分页、文件上传等；原 RuoYi/{Git,Doc} 已删除）
     └── views/             # 页面：dashboard、chromatin.vue（业务页）、system/*、monitor/*、tool/*、error、login、register、lock、redirect、index(.vue)
 ```
 
@@ -227,8 +251,8 @@ Chromatin_Predict_UI/
 
 | 配置 | 位置 | 关键项 |
 |---|---|---|
-| 应用配置 | `ruoyi-admin/src/main/resources/application.yml` | `ruoyi.name/version/copyrightYear/profile/addressEnabled/captchaType`、`server.port=8080`、`server.servlet.context-path=/`、`logging.level.com.ruoyi=debug`、`token.header/secret/expireTime`、`user.password.maxRetryCount/lockTime`、`mybatis.*`、`pagehelper.helperDialect=mysql`、`xss.*`、`spring.profiles.active=druid`、`spring.devtools.restart.enabled=true`、上传大小 10MB/20MB |
-| 数据源/Redis | `ruoyi-admin/src/main/resources/application-druid.yml` | MySQL `localhost:3306/ry-vue`（root）、Druid 监控（`/druid/**`，`login-username: ruoyi`）、Redis 连接、主从数据源 |
+| 应用配置 | `ruoyi-admin/src/main/resources/application.yml` | `ruoyi.name=染色质相互作用预测平台` / `version=1.0.0` / `copyrightYear` / `profile=D:/chromatin/uploadPath` / `addressEnabled` / `captchaType`、`server.port=8080`、`server.servlet.context-path=/`、`logging.level.com.ruoyi=debug`、`token.header/secret/expireTime`、`user.password.maxRetryCount/lockTime`、`mybatis.*`、`pagehelper.helperDialect=mysql`、`xss.*`、`referer.allowed-domains=localhost,127.0.0.1`、`spring.profiles.active=druid`、`spring.devtools.restart.enabled=true`、上传大小 10MB/20MB |
+| 数据源/Redis | `ruoyi-admin/src/main/resources/application-druid.yml` | MySQL `localhost:3306/ry-vue`（root）、Druid 监控（`/druid/**`，账号 `monitor`，密码见该文件）、Redis 连接、主从数据源 |
 | 日志 | `ruoyi-admin/src/main/resources/logback.xml` | 包名引用 `com.ruoyi`，日志路径 |
 | MyBatis 全局 | `ruoyi-admin/src/main/resources/mybatis/mybatis-config.xml` | 全局设置 |
 | 启动横幅 | `ruoyi-admin/src/main/resources/banner.txt` | 含若依字样 |
@@ -257,20 +281,22 @@ Chromatin_Predict_UI/
 
 | 类别 | 位置 | 现状 |
 |---|---|---|
+| 名称与版本 | 全局 | 中文名“染色质相互作用预测平台”，英文名 Chromatin Interaction Prediction Platform（CIPP），模型 SDP-ChroNet；项目版本 1.0.0 |
 | 前端环境 | `Chromatin_Predict_UI/.env.development`、`.env.production`、`.env.staging` | 已改为 `VUE_APP_TITLE = 染色质相互作用预测平台` |
 | 前端设置 | `Chromatin_Predict_UI/src/settings.js` | `footerContent` 已改为 `Copyright © 2024-2027 SDP-ChroNet. All Rights Reserved.` |
 | 前端首页 | `Chromatin_Predict_UI/src/views/index.vue` | 已替换为项目页面；新增业务页 `src/views/chromatin.vue` |
-| 顶部导航 | `Chromatin_Predict_UI/src/layout/components/Navbar.vue`、`src/components/RuoYi/{Git,Doc}` | 模板中的 Git/Doc 图标已移除，但组件文件及 import 仍在（指向 gitee 仓库与 doc.ruoyi.vip），待清理 |
-| 包信息 | `Chromatin_Predict_UI/package.json`、`vue.config.js` 注释 | `description` 已改；`name`/`author`（若依）/`repository`（gitee）未清理 |
-| 后端配置 | `application.yml`（`ruoyi.name`、`version`、`profile` 路径注释）、`banner.txt`、`logback.xml` | 未改：名称 RuoYi、默认上传目录 D:/ruoyi、启动 banner |
-| 接口文档 | `SwaggerConfig` | 未改：标题“若依管理系统_接口文档”、描述文案 |
-| 数据库初始数据 | `sql/ry_20260417.sql`（16 处） | 未改：`sys_menu`“若依官网”、`sys_config` 皮肤说明、公告等 |
+| 顶部导航 | `Chromatin_Predict_UI/src/layout/components/Navbar.vue`、`src/components/RuoYi/` | 已清理：删除无用 import/组件注册与 `components/RuoYi/` 目录 |
+| 包信息 | `Chromatin_Predict_UI/package.json`、`package-lock.json`、`vue.config.js` | 已改：`name=chromatin-predict-ui`、`version=1.0.0`、`author=wuyuan`、`repository` 指向本项目 GitHub；`vue.config.js` 注释链接已删；新增 `LICENSE` |
+| 后端配置 | `application.yml`（`ruoyi.name=染色质相互作用预测平台`、`version=1.0.0`、`profile=D:/chromatin/uploadPath`、`referer.allowed-domains` 去 ruoyi.vip）、`banner.txt`（项目名 banner）、`logback.xml`（`/home/chromatin/logs`）、`application-druid.yml`（`login-username: monitor`，密码已换） | 已完成；`ruoyi.*` 配置前缀与 `RuoYiConfig` 属阶段 4 |
+| 接口文档 | `SwaggerConfig` | 已改为“染色质相互作用预测平台接口文档”及 SDP-ChroNet 描述 |
+| 后端启动输出 | `RuoYiApplication` | 已改为“染色质相互作用预测平台启动成功” |
+| 数据库初始数据 | `sql/ry_20260417.sql`、`sql/upgrade/20261231_debrand.sql` | 已完成：部门树改为“平台 → 管理端/用户端”、3 条公告换为项目文案、删除“若依官网”菜单及授权、`sys_user` 昵称改为管理员/演示用户 |
 | 前端构建产物 | `Chromatin_Predict_UI/dist`（构建生成，不入库） | 构建后需确认无残留 |
-| 文档 | `README.md`、`doc/若依环境使用手册.docx`、`ry.bat`/`ry.sh`/`bin/` | 未改：README 为若依官方，含外链广告 |
-| 代码标识符（可选阶段） | `com.ruoyi` 包名、`ruoyi-*` 模块、`RuoYiApplication`、`Ry*` 类前缀 | 未改：后端多处引用（含注释/import/XML/模板）；原 `ruoyi-ui` 已从本仓库删除 |
-| 需保留 | `LICENSE` | MIT 协议，保留 `Copyright (c) 2018 RuoYi` |
+| 文档 | `README.md`（前后端）、`doc/平台环境使用手册.docx`（原 `若依环境使用手册.docx` 重命名） | 前后端 README 已重写为项目说明；docx 仅重命名，内容可能仍含若依字样，待后续处理；`ry.bat`/`ry.sh`/`bin/` 中 jar 名仍为 `ruoyi-admin.jar` |
+| 代码标识符（可选阶段） | `com.ruoyi` 包名、`ruoyi-*` 模块、`RuoYiApplication`、`Ry*` 类前缀、`ruoyi.*` 配置前缀 | 未改：后端多处引用（含注释/import/XML/模板）；原 `ruoyi-ui` 已从本仓库删除 |
+| 需保留 | `LICENSE`（前后端仓库） | MIT 协议，保留 `Copyright (c) 2018 RuoYi` |
 
-> 当前状态记录于 2026-12-30（前端拆分后更新），去品牌各阶段完成后请同步更新本表。
+> 当前状态记录于 2026-12-31（阶段 1–3 执行后更新），后续变更请同步更新本表。
 
 ---
 
@@ -278,9 +304,9 @@ Chromatin_Predict_UI/
 
 - **零自动化测试**：`src/test` 为空，回归依赖构建 + 手动冒烟（见 Agent.md §9）。
 - **Spring Boot 4.0.3 / springdoc 3.0.2** 为较新版本，第三方资料和排错经验少于 2.x/3.x；不要随意升级或降级版本。
-- **默认安全配置较弱，投入使用前需改**：`token.secret`、Druid 监控账号（`ruoyi`）、MySQL root 账号密码、默认管理员密码 `admin123`、`application.yml` 中 `logging.level.com.ruoyi=debug`。
+- **默认安全配置**：Druid 监控账号已改为 `monitor` 并更换密码；`token.secret`、MySQL root 密码按用户决定暂不修改，投入正式使用前需更换；默认管理员密码 `admin123`、`logging.level.com.ruoyi=debug` 待部署前调整。
 - **`ruoyi.addressEnabled=false`**：未开启 IP 归属地查询，因此无外呼；开启后会请求 `whois.pconline.com.cn`。
 - **无 CI**：没有流水线，构建和门禁脚本需本地执行。
-- **`doc/若依环境使用手册.docx`** 为底座官方文档，去品牌阶段一并移除或替换为本项目文档。
+- **`doc/平台环境使用手册.docx`** 由原 `doc/若依环境使用手册.docx` 重命名保留，正文内容可能仍含若依字样，后续按需替换内容。
 - **前端已拆分**：原 `ruoyi-ui` 目录（307 个文件）已从本仓库删除，由独立仓库 `Chromatin_Predict_UI` 维护；本仓库 git 历史（初始提交 `385922f`）中仍保留该目录，若需彻底移除需改写历史。
 - **`.claude/settings.local.json`** 为本地个人配置（权限规则），已加入 `.gitignore`，不入库。

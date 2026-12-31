@@ -9,6 +9,7 @@
 
 - 项目名：**Chromatin Predict System**（染色质预测系统，毕业设计项目）。
 - 底座：RuoYi-Vue 3.9.2（Spring Boot 4.0.3 / JDK 17 / Vue 2 + Element UI）。目前**尚未有业务代码**，`ruoyi-admin` 下全部是框架自带控制器。
+- 名称与版本：**染色质相互作用预测平台 / Chromatin Interaction Prediction Platform（CIPP）**，预测模型 **SDP-ChroNet**；项目版本 **1.0.0**（`application.yml` 的 `ruoyi.version`、前端 `package.json` 的 `version`）。注意 `ruoyi.version` 现在表示**项目版本**，不再是若依框架版本；底座框架版本（RuoYi-Vue 3.9.2、Spring Boot 4.0.3）见 [ARCHITECTURE.MD](./ARCHITECTURE.MD) §1。AI 判断框架能力时以 Spring Boot 4.0.3 + 若依架构约定为准，不要因为 `ruoyi.version=1.0.0` 而误判底层版本。
 - 前端已拆分为**独立仓库** `Chromatin_Predict_UI`（`C:\projects\graduation\Chromatin_Predict_UI`，Vue 2 + Element UI，源自同一套若依前端、已开始去品牌）。**本仓库只含后端**；前端改动去独立仓库做，不要在本仓库重建 `ruoyi-ui` 或新建前端目录。
 - 本项目当前阶段的目标只有两件事：
   1. **去品牌化**：从外观、数据库初始化数据、文档中移除若依品牌与官方外链，让项目对外呈现为独立系统。
@@ -105,7 +106,7 @@ ruoyi-admin  ──► ruoyi-framework ──► ruoyi-system ──► ruoyi-co
 ## 7. 数据库与初始化数据
 
 - `sql/ry_20260417.sql` 是初始化脚本（含 `sys_*`、`gen_*` 表及初始数据），`sql/quartz.sql` 是 Quartz 表。库名默认 `ry-vue`。
-- **去品牌化时数据库里的数据同样要改**，只改源码不够：`sys_menu` 中“若依官网”菜单（外链 ruoyi.vip）、`sys_config`（皮肤/说明文字）、`sys_notice` 公告等共 16 处“若依/ruoyi”字样。改动初始 SQL 后，需要重新导入或在运行库上执行等价 SQL，二者保持一致。
+- **去品牌化时数据库里的数据同样要改**，只改源码不够。已完成：`sys_dept` 部门树改为“平台 → 管理端 / 用户端”、`sys_notice` 三条公告改为项目文案、删除 `sys_menu` 的“若依官网”外链菜单（menu_id=4）及对应 `sys_role_menu`、`sys_user` 昵称改为 admin=管理员 / ry=演示用户。改动初始 SQL 时同步维护 `sql/upgrade/` 下的增量脚本（已有 `sql/upgrade/20261231_debrand.sql` 用于已导入的旧库），初始 SQL 与增量脚本保持一致。
 - 表结构变更使用**增量 SQL 脚本**（如 `sql/upgrade/YYYYMMDD_xxx.sql`），不要直接改写原初始化脚本里的建表语句去“覆盖历史”。
 - 任何涉及 `sys_menu` 的改动（菜单名、组件路径、权限标识）必须同步检查：前端 `views` 下对应组件路径是否存在、后端是否有对应 `@PreAuthorize`、`sys_role_menu` 中的授权是否仍有效。
 
@@ -157,6 +158,6 @@ grep -rn "若依\|ruoyi.vip\|RuoYi" dist || echo "OK: 无残留"
 - 分页靠 PageHelper，Controller 调 `startPage()` 前的是 `TableSupport` 解析的请求参数。
 - 响应体固定为 `AjaxResult`（`code/msg/data`）和表格 `TableDataInfo`（`code/msg/rows/total`），前端 `utils/request.js` 依赖这套结构，不要自创格式。
 - 重复提交、限流分别靠 `@RepeatSubmit`、`@RateLimiter` 注解，新增写接口时按需加上。
-- 文件上传根目录由 `ruoyi.profile` 配置（默认 `D:/ruoyi/uploadPath`），资源映射在 `ResourcesConfig`，改路径要同步考虑静态资源访问。
+- 文件上传根目录由 `ruoyi.profile` 配置（默认 `D:/chromatin/uploadPath`），资源映射在 `ResourcesConfig`，改路径要同步考虑静态资源访问。
 - 后端开了 devtools 热部署；前端代理 `/dev-api → localhost:8080`、开发端口默认 80，配置在独立前端仓库 `Chromatin_Predict_UI` 的 `vue.config.js`。
 - `ruoyi-common` 的 `AddressUtils` 会外呼 `whois.pconline.com.cn` 查 IP 归属地，由 `application.yml` 的 `ruoyi.addressEnabled` 控制（默认 `false`）；本项目不存在任何回连若依服务器的遥测/更新逻辑。
